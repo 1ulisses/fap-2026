@@ -1,0 +1,8 @@
+              precision    recall  f1-score   support
+
+   nao_fatal       0.97      0.78      0.86     13464
+       fatal       0.20      0.72      0.31      1042
+
+    accuracy                           0.77     14506
+   macro avg       0.59      0.75      0.59     14506
+weighted avg       0.92      0.77      0.82     14506
