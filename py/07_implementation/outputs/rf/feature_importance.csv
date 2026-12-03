@@ -1,0 +1,31 @@
+,importance
+num__veiculos,0.07111690238412824
+cat__tipo_acidente_Colisï¿½o frontal,0.06951224004058319
+cat__tipo_acidente_Atropelamento de Pedestre,0.05789388306838082
+num__km,0.04789889906643097
+num__hora,0.04252675642692501
+num__br,0.035545544280570114
+cat__municipio_infrequent_sklearn,0.034413899065807614
+num__minuto,0.03105498205465122
+num__mes,0.03032851228064783
+cat__causa_acidente_Transitar na contramï¿½o,0.02773242956211496
+cat__fase_dia_Pleno dia,0.022338919374875157
+cat__tipo_pista_Simples,0.021302640094668097
+cat__uso_solo_Nï¿½o,0.01867332757742292
+cat__uso_solo_Sim,0.0182900975020551
+cat__tipo_pista_Dupla,0.017453355798339957
+cat__fase_dia_Plena Noite,0.017229458838757216
+cat__tipo_acidente_Colisï¿½o traseira,0.014945637309692046
+cat__tipo_acidente_Colisï¿½o lateral mesmo sentido,0.014142872565812436
+cat__causa_acidente_Condutor deixou de manter distï¿½ncia do veï¿½culo da frente,0.011410785899255762
+cat__tipo_acidente_Colisï¿½o transversal,0.009934753625355005
+cat__tracado_via_Reta,0.009555996058792978
+cat__tipo_acidente_Incï¿½ndio,0.009463682742180545
+cat__causa_acidente_Pedestre andava na pista,0.009348968683184002
+cat__causa_acidente_Demais falhas mecï¿½nicas ou elï¿½tricas,0.008848529025203602
+cat__tipo_acidente_Saï¿½da de leito carroï¿½ï¿½vel,0.008359374329785157
+cat__sentido_via_Crescente,0.008229326540372653
+cat__condicao_metereologica_Cï¿½u Claro,0.008216405742849688
+cat__causa_acidente_Entrada inopinada do pedestre,0.00802516171919531
+cat__sentido_via_Decrescente,0.00765966078122625
+cat__uf_SC,0.007587606376516841
