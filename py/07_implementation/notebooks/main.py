@@ -58,6 +58,17 @@ print(df.duplicated(keep=False).sum())
 df["acidente_fatal"] = np.where(df["mortos"] >= 1, 1, 0)
 
 # %%
+data = pd.to_datetime(df["data_inversa"], format="%d/%m/%Y", errors="coerce")
+horario = pd.to_datetime(df["horario"], format="%H:%M:%S", errors="coerce")
+df["mes"] = data.dt.month
+df["hora"] = horario.dt.hour
+df["minuto"] = horario.dt.minute
+
+df["km"] = pd.to_numeric(
+    df["km"].astype(str).str.replace(",", ".", regex=False), errors="coerce"
+)
+
+# %%
 REMOVED_COLUMNS = [
     "classificacao_acidente",
     "mortos",
@@ -83,3 +94,37 @@ df = df.drop(columns=REMOVED_COLUMNS, errors="ignore")
 # feridos : somam/ponderam mortos na fórmula.
 # id: chave, permite memorização.
 # data_inversa bruta: quase um ID; usar só o mês.
+
+# %%
+TARGET = "acidente_fatal"
+
+# %%
+CATEGORICAL_FEATURES = [
+    "dia_semana",
+    "uf",
+    "municipio",
+    "causa_acidente",
+    "tipo_acidente",
+    "fase_dia",
+    "sentido_via",
+    "condicao_metereologica",
+    "tipo_pista",
+    "tracado_via",
+    "uso_solo",
+]
+
+NUMERIC_FEATURES = ["br", "km", "veiculos", "hora", "minuto", "mes"]
+
+RAW_FEATURES = CATEGORICAL_FEATURES + [
+    "br",
+    "km",
+    "veiculos",
+    "data_inversa",
+    "horario",
+]
+
+# %% [markdown]
+# TARGET = "acidente_fatal": fixa o nome do alvo em uma constante. O modelo prevê morte (1) ou não (0), sem repetir a string pelo código.
+# CATEGORICAL_FEATURES: mantém só o contexto do acidente (dia, UF, município, causa, tipo, fase do dia, sentido, clima, pista, traçado e uso do solo). Fora da lista ficam as colunas de desfecho (`classificacao_acidente`, `mortos`, `feridos*`, `ilesos`, `ignorados`, `pessoas`) para evitar vazamento do alvo, além de `id`, colunas administrativas e coordenadas brutas.
+# NUMERIC_FEATURES: usa `br`, `km` e `veiculos` como numéricas e `hora`, `minuto` e `mes` como derivadas de data/hora. `km` foi convertido de vírgula para ponto.
+# RAW_FEATURES: define a entrada do pipeline antes da engenharia — as categóricas + `br`, `km`, `veiculos`, `data_inversa` e `horario`. As duas últimas só servem para gerar `mes`, `hora` e `minuto` e não entram no modelo.
