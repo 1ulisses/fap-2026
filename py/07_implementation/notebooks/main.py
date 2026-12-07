@@ -292,9 +292,12 @@ print(export_text(tree, feature_names=list(feature_names), decimals=2))
 # sobrevivência do pedestre.
 #
 # A terceira regra envolve colisão frontal, área urbana, três ou mais veículos e
-# quilometragem acima de 60: 33,2% de letalidade. Esse padrão sugere impactos em vias de
-# trânsito rápido ou zonas de transição, onde a velocidade ainda é alta e o envolvimento
-# múltiplo de veículos agrava a energia do impacto.
+# ocorrência acima do km 60: 33,2% de letalidade. O km aqui atua como localizador de
+# trechos específicos da rodovia dentro de perímetro urbano — provavelmente segmentos
+# periféricos onde a BR atravessa o município sem urbanização plena. A leitura correta é
+# que o modelo isolou um conjunto de trechos com características locais não medidas no
+# dataset (geometria, iluminação, sinalização, volume), e não que a quilometragem em si
+# eleve o risco.
 #
 # A quarta regra mostra colisão frontal em pista simples rural, mesmo sem ser por contramão:
 # 30,9% de letalidade. Isso confirma que a simples ausência de barreiras físicas ou
@@ -305,3 +308,97 @@ print(export_text(tree, feature_names=list(feature_names), decimals=2))
 # de letalidade. O dado evidencia que a falta de iluminação pública e a velocidade em
 # vias arteriais tornam o pedestre urbano noturno altamente vulnerável, contrariando a
 # suposta segurança do ambiente urbano.
+
+
+# %%
+def rule_metrics(name, mask):
+    n = int(mask.sum())
+    fatal = int(y_test[mask].sum())
+    coverage = n / len(y_test)
+    confidence = fatal / n if n else 0
+    lift = confidence / y_test.mean() if n else 0
+    return {
+        "regra": name,
+        "n": n,
+        "fatais": fatal,
+        "cobertura_%": round(100 * coverage, 2),
+        "confianca_%": round(100 * confidence, 2),
+        "lift": round(lift, 2),
+    }
+
+
+m1 = (
+    X_test["tipo_acidente"].str.contains("frontal", case=False, na=False)
+    & (X_test["uso_solo"] != "Sim")
+    & X_test["causa_acidente"].str.contains("contram", case=False, na=False)
+    & (X_test["tipo_pista"] == "Simples")
+)
+
+m2 = (
+    X_test["tipo_acidente"].str.contains("frontal", case=False, na=False)
+    & (X_test["uso_solo"] != "Sim")
+    & ~X_test["causa_acidente"].str.contains("contram", case=False, na=False)
+    & (X_test["tipo_pista"] == "Simples")
+)
+
+m3 = (
+    X_test["tipo_acidente"].str.contains("Atropelamento", case=False, na=False)
+    & (X_test["fase_dia"] != "Pleno dia")
+    & (X_test["uso_solo"] != "Sim")
+)
+
+m4 = (
+    X_test["tipo_acidente"].str.contains("Atropelamento", case=False, na=False)
+    & (X_test["fase_dia"] != "Pleno dia")
+    & (X_test["uso_solo"] == "Sim")
+)
+
+m5 = ~X_test["tipo_acidente"].str.contains(
+    "frontal|Atropelamento|Engavetamento",
+    case=False,
+    regex=True,
+    na=False,
+) & (X_test["veiculos"] > 2.5)
+
+step9 = pd.DataFrame(
+    [
+        rule_metrics("Frontal rural simples + contramão", m1),
+        rule_metrics("Frontal rural simples + outras causas", m2),
+        rule_metrics("Atropelamento fora do pleno dia + rural", m3),
+        rule_metrics("Atropelamento fora do pleno dia + urbano", m4),
+        rule_metrics("Outros tipos + mais de 2,5 veículos", m5),
+    ]
+)
+
+print(step9.to_string(index=False))
+
+# %% [markdown]
+# ### Etapa 9
+#
+# A avaliação abaixo usa o conjunto de teste (14.506 registros), cuja taxa global de
+# acidentes fatais é de 7,18%. A Cobertura é a proporção de registros do teste que
+# satisfazem a regra; a Confiança é a proporção de acidentes fatais dentro da regra; e o
+# Lift é a Confiança dividida pela taxa global.
+#
+# | Regra | Registros | Fatais | Cobertura | Confiança | Lift |
+# |---|---:|---:|---:|---:|---:|
+# | Colisão frontal + rural + pista simples + transitar na contramão | 206 | 99 | 1,42% | 48,06% | 6,69 |
+# | Atropelamento + fora do pleno dia + rural | 162 | 77 | 1,12% | 47,53% | 6,62 |
+# | Colisão frontal + rural + pista simples + outras causas | 424 | 121 | 2,92% | 28,54% | 3,97 |
+# | Atropelamento + fora do pleno dia + urbano | 247 | 71 | 1,70% | 28,74% | 4,00 |
+# | Outros tipos + mais de 2,5 veículos + não engavetamento | 2.122 | 211 | 14,63% | 9,94% | 1,38 |
+#
+# As duas primeiras regras têm o maior Lift (6,69 e 6,62): nesses grupos, a proporção de
+# acidentes fatais é quase sete vezes a taxa global. Porém, cobrem apenas 1,12% a 1,42%
+# do teste. As regras de colisão frontal rural em pista simples e de atropelamento rural
+# fora do pleno dia são as mais específicas para ações prioritárias.
+#
+# As regras de colisão frontal e atropelamento com Lift próximo de 4,0 equilibram
+# confiança e cobertura: alcançam entre 1,70% e 2,92% do teste e capturam 71 a 121
+# acidentes fatais. São as mais úteis para priorização intermediária.
+#
+# A última regra tem a maior cobertura (14,63%) e o maior número absoluto de acidentes
+# fatais (211), mas Lift de apenas 1,38. Ela é útil como triagem ampla, mas não identifica
+# um perfil tão específico quanto as regras anteriores. Portanto, a relevância analítica
+# não deve ser decidida apenas pelo Lift: regras de alto Lift orientam ações focadas,
+# enquanto regras de alta cobertura mostram onde está a maior parte dos casos fatais.
