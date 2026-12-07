@@ -6,9 +6,10 @@ import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import GridSearchCV, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.tree import DecisionTreeClassifier
 
 RAW_FILE = Path("../data/acidentes2025.csv")
 df = pd.read_csv(RAW_FILE, sep=";", encoding="latin1", low_memory=False)
@@ -167,3 +168,29 @@ X_test_prepared = preprocessor.transform(X_test)
 # FEATURES: entrada final do modelo — categóricas + numéricas; `data_inversa` e `horario` brutos não entram.
 # X/y e train_test_split: separam treino e teste de forma estratificada para preservar a proporção de acidentes fatais.
 # preprocessor: imputa valores, codifica categóricas com one-hot e padroniza numéricas; o ajuste ocorre apenas no treino.
+
+model = Pipeline(
+    [
+        ("preprocessor", preprocessor),
+        (
+            "tree",
+            DecisionTreeClassifier(
+                max_depth=3,
+                min_samples_leaf=50,
+                min_samples_split=100,
+                class_weight="balanced",
+                random_state=42,
+            ),
+        ),
+    ]
+)
+
+param_grid = {
+    "tree__max_depth": [3, 4],
+    "tree__min_samples_leaf": [20, 50, 100],
+    "tree__min_samples_split": [50, 100, 200],
+}
+
+grid = GridSearchCV(model, param_grid, cv=5, scoring="f1", n_jobs=-1)
+grid.fit(X_train, y_train)
+best_model = grid.best_estimator_
