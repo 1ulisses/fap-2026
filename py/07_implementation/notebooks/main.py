@@ -19,7 +19,7 @@ from sklearn.metrics import (
 from sklearn.model_selection import GridSearchCV, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
-from sklearn.tree import DecisionTreeClassifier
+from sklearn.tree import DecisionTreeClassifier, export_text
 
 RAW_FILE = Path("../data/acidentes2025.csv")
 df = pd.read_csv(RAW_FILE, sep=";", encoding="latin1", low_memory=False)
@@ -208,13 +208,13 @@ grid.fit(X_train, y_train)
 best_model = grid.best_estimator_
 
 # %% [markdown]
-# Divisão 80/20 estratificada (`random_state=42`): preserva a proporção de ~7,2% de acidentes fatais no treino e no teste.
-# Pré-processamento dentro do `Pipeline`: imputação, one-hot e padronização são ajustadas apenas no treino e reajustadas em cada fold da validação cruzada, evitando vazamento.
-# `max_depth=3` como ponto de partida: produz uma árvore pequena e interpretável para a Etapa 6; a busca também testa `max_depth=4`.
-# `min_samples_leaf=50` e `min_samples_split=100`: evitam folhas com poucos casos e regras instáveis, reduzindo overfitting.
-# `class_weight="balanced"`: como só ~7,2% dos registros são fatais, o peso compensa o desbalanceamento e prioriza o recall da classe fatal. O custo esperado é mais falsos positivos e menor precisão.
-# `GridSearchCV` com 5 folds e `scoring="f1"`: a acurácia seria enganosa com classes desbalanceadas; F1 equilibra precisão e recall. A busca ocorre apenas no treino.
-# Resultado da busca: `max_depth=4`, `min_samples_leaf=50`, `min_samples_split=50`, com F1 médio de validação ≈0,279 e 16 folhas. A árvore continua pequena e interpretável.
+# Divisão 80/20 estratificada (random_state=42): preserva a proporção de ~7,2% de acidentes fatais no treino e no teste.
+# Pré-processamento dentro do Pipeline: imputação, one-hot e padronização são ajustadas apenas no treino e reajustadas em cada fold da validação cruzada, evitando vazamento.
+# max_depth=3 como ponto de partida: produz uma árvore pequena e interpretável para a Etapa 6; a busca também testa max_depth=4.
+# min_samples_leaf=50 e min_samples_split=100: evitam folhas com poucos casos e regras instáveis, reduzindo overfitting.
+# class_weight="balanced": como só ~7,2% dos registros são fatais, o peso compensa o desbalanceamento e prioriza o recall da classe fatal. O custo esperado é mais falsos positivos e menor precisão.
+# GridSearchCV com 5 folds e scoring="f1": a acurácia seria enganosa com classes desbalanceadas; F1 equilibra precisão e recall. A busca ocorre apenas no treino.
+# Resultado da busca: max_depth=4, min_samples_leaf=50, min_samples_split=50, com F1 médio de validação ≈0,279 e 16 folhas. A árvore continua pequena e interpretável.
 
 # %%
 y_pred = best_model.predict(X_test)
@@ -244,3 +244,64 @@ ConfusionMatrixDisplay(
 plt.title("Matriz de confusão")
 plt.tight_layout()
 plt.show()
+
+# %% [markdown]
+# A precisão é enganosa porque uma linha de base “sempre não fatal” já atingiria cerca
+# de 92,8%; aqui, a precisão cai porque class_weight="balanced" prioriza os casos fatais.
+# Uma taxa de recall de 63% significa que o modelo detecta cerca de dois terços dos
+# acidentes fatais, mas deixa de detectar 386. Uma precisão de 18% significa que a
+# maioria dos alertas fatais são falsos positivos, o que é a compensação esperada.
+# Os falsos negativos costumam ser o erro mais oneroso nas avaliações de
+# segurança viária, enquanto um número elevado de falsos positivos ainda pode sobrecarregar
+# os recursos operacionais.
+
+# %%
+tree = best_model.named_steps["tree"]
+pre = best_model.named_steps["preprocessor"]
+feature_names = pre.get_feature_names_out()
+print(export_text(tree, feature_names=list(feature_names), decimals=2))
+
+# %% [markdown]
+# | classe | regra                                                                                                                                  | n     | fatais | taxa_fatal_% |
+# | ------ | -------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------ | ------------ |
+# | 1      | tipo_acidente == "Colisão frontal" E uso_solo != "Sim" E causa_acidente == "Transitar na contramão" E tipo_pista == "Simples"          | 805   | 392    | 48.695652    |
+# | 1      | tipo_acidente != "Colisão frontal" E tipo_acidente == "Atropelamento de Pedestre" E fase_dia != "Pleno dia" E uso_solo == "Não"        | 723   | 332    | 45.919779    |
+# | 1      | tipo_acidente == "Colisão frontal" E uso_solo == "Sim" E veiculos > 2.50 E km > 60.00                                                  | 190   | 63     | 33.157895    |
+# | 1      | tipo_acidente == "Colisão frontal" E uso_solo != "Sim" E causa_acidente != "Transitar na contramão" E tipo_pista == "Simples"          | 1698  | 525    | 30.918728    |
+# | 1      | tipo_acidente != "Colisão frontal" E tipo_acidente == "Atropelamento de Pedestre" E fase_dia != "Pleno dia" E uso_solo != "Não"        | 886   | 250    | 28.216704    |
+# | 1      | tipo_acidente == "Colisão frontal" E uso_solo != "Sim" E causa_acidente == "Transitar na contramão" E tipo_pista != "Simples"          | 87    | 24     | 27.586207    |
+# | 1      | tipo_acidente != "Colisão frontal" E tipo_acidente == "Atropelamento de Pedestre" E fase_dia == "Pleno dia" E uso_solo == "Não"        | 290   | 74     | 25.517241    |
+# | 1      | tipo_acidente == "Colisão frontal" E uso_solo == "Sim" E veiculos <= 2.50 E km > 42.40                                                 | 681   | 95     | 13.950073    |
+# | 1      | tipo_acidente != "Colisão frontal" E tipo_acidente == "Atropelamento de Pedestre" E fase_dia == "Pleno dia" E uso_solo != "Não"        | 564   | 70     | 12.411348    |
+# | 1      | tipo_acidente == "Colisão frontal" E uso_solo != "Sim" E causa_acidente != "Transitar na contramão" E tipo_pista != "Simples"          | 101   | 10     | 9.900990     |
+# | 1      | tipo_acidente == "Colisão frontal" E uso_solo == "Sim" E veiculos > 2.50 E km <= 60.00                                                 | 53    | 5      | 9.433962     |
+# | 1      | tipo_acidente != "Colisão frontal" E tipo_acidente != "Atropelamento de Pedestre" E veiculos > 2.50 E tipo_acidente != "Engavetamento" | 8538  | 789    | 9.241040     |
+# | 0      | tipo_acidente == "Colisão frontal" E uso_solo == "Sim" E veiculos <= 2.50 E km <= 42.40                                                | 160   | 8      | 5.000000     |
+# | 0      | tipo_acidente != "Colisão frontal" E tipo_acidente != "Atropelamento de Pedestre" E veiculos <= 2.50 E fase_dia != "Pleno dia"         | 18415 | 919    | 4.990497     |
+# | 0      | tipo_acidente != "Colisão frontal" E tipo_acidente != "Atropelamento de Pedestre" E veiculos <= 2.50 E fase_dia == "Pleno dia"         | 23869 | 594    | 2.488584     |
+# | 0      | tipo_acidente != "Colisão frontal" E tipo_acidente != "Atropelamento de Pedestre" E veiculos > 2.50 E tipo_acidente == "Engavetamento" | 963   | 18     | 1.869159     |
+#
+# A regra mais forte combina colisão frontal, área rural, pista simples e causa "transitar
+# na contramão": 48,7% dos casos foram fatais. Isso sugere que a ausência de separação
+# física entre fluxos opostos, somada à invasão da pista contrária em vias de alta
+# velocidade, gera o cenário de maior energia cinética e letalidade.
+#
+# A segunda regra combina atropelamento de pedestre, área rural e ocorrência fora do
+# período diurno: 45,9% de letalidade. Isso indica que a alta velocidade das rodovias
+# somada à baixa visibilidade noturna elimina a chance de reação do motorista e a
+# sobrevivência do pedestre.
+#
+# A terceira regra envolve colisão frontal, área urbana, três ou mais veículos e
+# quilometragem acima de 60: 33,2% de letalidade. Esse padrão sugere impactos em vias de
+# trânsito rápido ou zonas de transição, onde a velocidade ainda é alta e o envolvimento
+# múltiplo de veículos agrava a energia do impacto.
+#
+# A quarta regra mostra colisão frontal em pista simples rural, mesmo sem ser por contramão:
+# 30,9% de letalidade. Isso confirma que a simples ausência de barreiras físicas ou
+# canteiro central em rodovias de mão dupla já é um fator de risco estrutural severo,
+# independentemente da falha humana específica.
+#
+# A quinta regra aponta atropelamento de pedestre em área urbana fora do período diurno: 28,2%
+# de letalidade. O dado evidencia que a falta de iluminação pública e a velocidade em
+# vias arteriais tornam o pedestre urbano noturno altamente vulnerável, contrariando a
+# suposta segurança do ambiente urbano.
