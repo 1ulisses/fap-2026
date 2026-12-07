@@ -4,6 +4,11 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 RAW_FILE = Path("../data/acidentes2025.csv")
 df = pd.read_csv(RAW_FILE, sep=";", encoding="latin1", low_memory=False)
@@ -71,6 +76,8 @@ df["km"] = pd.to_numeric(
 # %%
 REMOVED_COLUMNS = [
     "classificacao_acidente",
+    "pessoas",
+    "ignorados",
     "mortos",
     "ilesos",
     "feridos_leves",
@@ -94,6 +101,9 @@ df = df.drop(columns=REMOVED_COLUMNS, errors="ignore")
 # feridos : somam/ponderam mortos na fórmula.
 # id: chave, permite memorização.
 # data_inversa bruta: quase um ID; usar só o mês.
+# regional, delegacia e uop: apenas replicam a jurisdição já codificada em uf/br/km/municipio
+# latitude/longitude: com precisão total funcionam como identificador único do acidente.
+# pessoas e ignorados: também descrevem o desfecho das vítimas e vazam o alvo; municipio: alta cardinalidade e risco de overfitting — por isso foram removidos.
 
 # %%
 TARGET = "acidente_fatal"
@@ -102,7 +112,6 @@ TARGET = "acidente_fatal"
 CATEGORICAL_FEATURES = [
     "dia_semana",
     "uf",
-    "municipio",
     "causa_acidente",
     "tipo_acidente",
     "fase_dia",
@@ -111,20 +120,50 @@ CATEGORICAL_FEATURES = [
     "tipo_pista",
     "tracado_via",
     "uso_solo",
-]
-
-NUMERIC_FEATURES = ["br", "km", "veiculos", "hora", "minuto", "mes"]
-
-RAW_FEATURES = CATEGORICAL_FEATURES + [
     "br",
-    "km",
-    "veiculos",
-    "data_inversa",
-    "horario",
 ]
+
+NUMERIC_FEATURES = ["km", "veiculos", "mes"]
+
+FEATURES = CATEGORICAL_FEATURES + NUMERIC_FEATURES
+
+X = df[FEATURES]
+y = df[TARGET]
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, stratify=y, random_state=42
+)
+
+# %%
+numeric_transformer = Pipeline(
+    steps=[
+        ("imputer", SimpleImputer(strategy="median")),
+        ("scaler", StandardScaler()),
+    ]
+)
+
+categorical_transformer = Pipeline(
+    steps=[
+        ("imputer", SimpleImputer(strategy="most_frequent")),
+        ("onehot", OneHotEncoder(handle_unknown="ignore")),
+    ]
+)
+
+preprocessor = ColumnTransformer(
+    transformers=[
+        ("num", numeric_transformer, NUMERIC_FEATURES),
+        ("cat", categorical_transformer, CATEGORICAL_FEATURES),
+    ],
+    remainder="drop",
+)
+
+X_train_prepared = preprocessor.fit_transform(X_train)
+X_test_prepared = preprocessor.transform(X_test)
 
 # %% [markdown]
 # TARGET = "acidente_fatal": fixa o nome do alvo em uma constante. O modelo prevê morte (1) ou não (0), sem repetir a string pelo código.
-# CATEGORICAL_FEATURES: mantém só o contexto do acidente (dia, UF, município, causa, tipo, fase do dia, sentido, clima, pista, traçado e uso do solo). Fora da lista ficam as colunas de desfecho (`classificacao_acidente`, `mortos`, `feridos*`, `ilesos`, `ignorados`, `pessoas`) para evitar vazamento do alvo, além de `id`, colunas administrativas e coordenadas brutas.
-# NUMERIC_FEATURES: usa `br`, `km` e `veiculos` como numéricas e `hora`, `minuto` e `mes` como derivadas de data/hora. `km` foi convertido de vírgula para ponto.
-# RAW_FEATURES: define a entrada do pipeline antes da engenharia — as categóricas + `br`, `km`, `veiculos`, `data_inversa` e `horario`. As duas últimas só servem para gerar `mes`, `hora` e `minuto` e não entram no modelo.
+# CATEGORICAL_FEATURES: mantém o contexto do acidente (dia, UF, causa, tipo, fase do dia, sentido, clima, pista, traçado, uso do solo e br). `municipio` foi removido por alta cardinalidade e risco de overfitting; colunas de desfecho e administrativas ficam fora para evitar vazamento do alvo.
+# NUMERIC_FEATURES: usa `km`, `veiculos` e `mes` como numéricas; `km` foi convertido de vírgula para ponto e `mes` deriva de `data_inversa`.
+# FEATURES: entrada final do modelo — categóricas + numéricas; `data_inversa` e `horario` brutos não entram.
+# X/y e train_test_split: separam treino e teste de forma estratificada para preservar a proporção de acidentes fatais.
+# preprocessor: imputa valores, codifica categóricas com one-hot e padroniza numéricas; o ajuste ocorre apenas no treino.
