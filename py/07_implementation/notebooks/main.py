@@ -237,3 +237,10 @@ print(
         zero_division=0,
     )
 )
+ConfusionMatrixDisplay(
+    confusion_matrix=cm,
+    display_labels=["Não fatal", "Fatal"],
+).plot(cmap="Blues")
+plt.title("Matriz de confusão")
+plt.tight_layout()
+plt.show()
