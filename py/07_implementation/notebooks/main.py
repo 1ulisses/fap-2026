@@ -6,6 +6,16 @@ import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
+from sklearn.metrics import (
+    ConfusionMatrixDisplay,
+    accuracy_score,
+    average_precision_score,
+    classification_report,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+)
 from sklearn.model_selection import GridSearchCV, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
@@ -128,6 +138,7 @@ NUMERIC_FEATURES = ["km", "veiculos", "mes"]
 
 FEATURES = CATEGORICAL_FEATURES + NUMERIC_FEATURES
 
+# %%
 X = df[FEATURES]
 y = df[TARGET]
 
@@ -169,6 +180,7 @@ X_test_prepared = preprocessor.transform(X_test)
 # X/y e train_test_split: separam treino e teste de forma estratificada para preservar a proporção de acidentes fatais.
 # preprocessor: imputa valores, codifica categóricas com one-hot e padroniza numéricas; o ajuste ocorre apenas no treino.
 
+# %%
 model = Pipeline(
     [
         ("preprocessor", preprocessor),
@@ -194,3 +206,34 @@ param_grid = {
 grid = GridSearchCV(model, param_grid, cv=5, scoring="f1", n_jobs=-1)
 grid.fit(X_train, y_train)
 best_model = grid.best_estimator_
+
+# %% [markdown]
+# Divisão 80/20 estratificada (`random_state=42`): preserva a proporção de ~7,2% de acidentes fatais no treino e no teste.
+# Pré-processamento dentro do `Pipeline`: imputação, one-hot e padronização são ajustadas apenas no treino e reajustadas em cada fold da validação cruzada, evitando vazamento.
+# `max_depth=3` como ponto de partida: produz uma árvore pequena e interpretável para a Etapa 6; a busca também testa `max_depth=4`.
+# `min_samples_leaf=50` e `min_samples_split=100`: evitam folhas com poucos casos e regras instáveis, reduzindo overfitting.
+# `class_weight="balanced"`: como só ~7,2% dos registros são fatais, o peso compensa o desbalanceamento e prioriza o recall da classe fatal. O custo esperado é mais falsos positivos e menor precisão.
+# `GridSearchCV` com 5 folds e `scoring="f1"`: a acurácia seria enganosa com classes desbalanceadas; F1 equilibra precisão e recall. A busca ocorre apenas no treino.
+# Resultado da busca: `max_depth=4`, `min_samples_leaf=50`, `min_samples_split=50`, com F1 médio de validação ≈0,279 e 16 folhas. A árvore continua pequena e interpretável.
+
+# %%
+y_pred = best_model.predict(X_test)
+y_proba = best_model.predict_proba(X_test)[:, 1]
+cm = confusion_matrix(y_test, y_pred, labels=[0, 1])
+tn, fp, fn, tp = cm.ravel()
+
+print(f"TN={tn} FP={fp} FN={fn} TP={tp}")
+print(f"Acurácia: {accuracy_score(y_test, y_pred):.3f}")
+print(f"Precisão: {precision_score(y_test, y_pred, zero_division=0):.3f}")
+print(f"Recall: {recall_score(y_test, y_pred, zero_division=0):.3f}")
+print(f"F1: {f1_score(y_test, y_pred, zero_division=0):.3f}")
+print(f"PR-AUC: {average_precision_score(y_test, y_proba):.3f}")
+
+print(
+    classification_report(
+        y_test,
+        y_pred,
+        target_names=["Não fatal", "Fatal"],
+        zero_division=0,
+    )
+)
