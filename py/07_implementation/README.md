@@ -4,14 +4,14 @@
 - [x] Etapa 2
 - [x] Etapa 3
 - [x] Etapa 4
-- [ ] Etapa 5
-- [ ] Etapa 6
-- [ ] Etapa 7
-- [ ] Etapa 8
-- [ ] Etapa 9
-- [ ] Etapa 10
-- [ ] Etapa 11
-- [ ] Etapa 12
+- [x] Etapa 5
+- [x] Etapa 6
+- [x] Etapa 7
+- [x] Etapa 8
+- [x] Etapa 9
+- [x] Etapa 10
+- [x] Etapa 11
+- [x] Etapa 12
 
 # Sobre
 
