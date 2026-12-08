@@ -27,10 +27,10 @@ df.shape
 df.info()
 
 # %%
-df.dtypes[df.dtypes == 'str']
+df.dtypes[df.dtypes == "str"]
 
 # %%
-df.dtypes[df.dtypes == 'int64']
+df.dtypes[df.dtypes == "int64"]
 
 # %%
 df.isna().sum()
@@ -44,6 +44,7 @@ print(df.duplicated(keep=False).sum())
 # 2. Os máximos absolutos registram 76 pessoas envolvidas, 49 feridos e 16 mortos em um único evento.
 # 3. A variável pessoas apresenta a maior dispersão (desvio padrão de 2.25 e amplitude de 75).
 # 4. O cruzamento das categorias de maior frequência, dos valores extremos e da dispersão revela que a sinistralidade possui um comportamento bimodal que não pode ser analisado em bloco. As categorias dominantes mostram que o cenário padrão é composto por incidentes de rotina (colisões traseiras) em estados de alto fluxo. Contudo, a dispersão e os outliers severos expõem que as métricas agregadas são distorcidas por eventos catastróficos raros (até 16 óbitos). A lição analítica aqui é que você deve segmentar a base entre "acidentes de fluxo cotidiano" (baixa dispersão, alta frequência) e "desastres de grande porte" (alta dispersão, cauda longa), pois as causas raízes e as políticas de mitigação para esses dois grupos são fundamentalmente diferentes.
+
 
 # %%
 def stats(col: pd.Series) -> pd.Series:
@@ -72,6 +73,7 @@ stats(df["feridos"])
 
 # %%
 stats(df["pessoas"])
+
 # %% [markdown]
 # # Entregável 3
 # Tarde (12h-18h)      22302
@@ -85,6 +87,7 @@ stats(df["pessoas"])
 # %%
 df["hora"] = pd.to_datetime(df["horario"], format="%H:%M:%S", errors="coerce").dt.hour
 
+
 # %%
 def def_faixa_horaria(hour):
     if pd.isna(hour):
@@ -97,6 +100,7 @@ def def_faixa_horaria(hour):
         return "Noite (18h-24h)"
     else:
         return "Madrugada (0h-6h)"
+
 
 # %%
 df["faixa_horaria"] = df["hora"].apply(def_faixa_horaria)
@@ -146,8 +150,7 @@ plt.show()
 
 # %% [markdown]
 # # Entregável 5
-
-# %% [markdown]
+#
 # Os dados revelam uma clara concentração de acidentes no período da tarde (12h-18h) com 22.302 ocorrências, seguido pela manhã (20.859). Em relação aos dias da semana, os fins de semana se destacam, com sábado (11.554) e domingo (11.470) registrando os maiores volumes absolutos, enquanto a terça-feira apresentou a menor contagem (9.062). A madrugada é o período com menor incidência, totalizando 8.907 registros.
 # A colisão traseira é o tipo de acidente mais frequente, totalizando 14.360 registros, seguida pela saída de leito carroçável (10.209) e colisão transversal (9.306). Geograficamente, observa-se uma forte disparidade regional: os estados de Minas Gerais (9.570), Santa Catarina (8.186) e Paraná (7.630) concentram os maiores volumes de ocorrências, enquanto estados da região Norte apresentam números significativamente menores.
 # O resultado estatístico que mais chama a atenção são os valores extremos nas variáveis de contagem de envolvidos. Embora a mediana de pessoas envolvidas seja 2, o valor máximo atinge 76 pessoas em um único evento. Da mesma forma, os máximos de feridos (49) e mortos (16) indicam eventos catastróficos de grande porte, como engavetamentos ou acidentes com transporte de passageiros, que fogem à distribuição normal e exigem validação caso a caso.

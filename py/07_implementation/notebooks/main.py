@@ -402,3 +402,90 @@ print(step9.to_string(index=False))
 # um perfil tão específico quanto as regras anteriores. Portanto, a relevância analítica
 # não deve ser decidida apenas pelo Lift: regras de alto Lift orientam ações focadas,
 # enquanto regras de alta cobertura mostram onde está a maior parte dos casos fatais.
+
+# %% [markdown]
+# ### Etapa 10
+# Base: 58.023 registros de treino, 7,18% fatais.
+#
+# Convergências
+# - EDA: mediana de mortos = 0, maioria não fatal. Árvore: maiores folhas com 2,5% a 9,2%. Justifica class_weight e F1.
+# - tipo_acidente é central nas duas análises.
+# - Cauda longa das contagens (até 76 pessoas) aparece como corte em veiculos > 2.5.
+#
+# Divergências
+# - Volume ≠ risco: colisão traseira é a mais frequente (14.360) mas fica em 4,48%, abaixo da base. Tarde lidera volume; "pleno dia" tem a menor letalidade (2,49%).
+# - uf e dia_semana lideram os rankings da EDA e não foram selecionadas em nenhum corte.
+# - Hipótese do engavetamento refutada: é a folha menos letal (1,87%), 4,9x abaixo dos demais multi-veículo. Muitos feridos, poucos mortos.
+# - fase_dia da EDA é faixa de relógio; a da árvore é luminosidade. Variáveis diferentes.
+#
+# Só o modelo viu
+# - Frontal + rural + contramão + pista simples: 48,7% (6,8x a base).
+# - Pista simples sem contramão: 30,9% vs 9,9%. Infraestrutura pesa mesmo sem falha humana.
+# - Urbano só protege com luz: penalidade rural cai de 2,06x (dia) para 1,63x (noite).
+# - veiculos inverte de sinal conforme o tipo de acidente.
+#
+# Ganho da modelagem
+# A EDA diz onde os acidentes acontecem; a árvore diz quais matam. As 5 primeiras regras cobrem 7,4% da base e 37,5% dos óbitos. Nenhuma folha passa de 48,7% — sem leakage residual.
+#
+# Limite: 36,9% dos óbitos caem em folhas classificadas como 0. Profundidade 3 descreve extremos, não captura a massa.
+
+# %% [markdown]
+# ### Etapa 11
+#
+# Ausência de variáveis relevantes. Faltam dados críticos: velocidade no momento do impacto,
+# uso de cinto/capacete/airbag, idade e experiência do condutor, volume de tráfego,
+# geometria da via (curvas, declives), sinalização e qualidade do pavimento. Sem exposição
+# (VKT), não dá para calcular risco real — apenas contagens brutas.
+#
+# Qualidade dos registros. A PRF coleta dados via formulário preenchido por agentes no
+# local. Isso introduz inconsistências: causa_acidente é "presumível", não investigada;
+# fase_dia usa classificação própria da PRF (luminosidade), não horário; km só é
+# comparável dentro da mesma BR; variáveis de vítima são por pessoa, exigindo agregação
+# prévia que pode gerar duplicidade se feita errado. Os nulos são poucos (máx 38 em 72.529),
+# mas o viés de preenchimento não é quantificável.
+#
+# Vieses de preenchimento. Agentes tendem a atribuir causas visíveis ("transitar na
+# contramão") e negligenciar fatores sistêmicos (fadiga, manutenção do veículo). Áreas
+# rurais podem ter registro menos detalhado. Mortos são contabilizados imediatamente;
+# feridos que morrem dias depois podem ou não atualizar o registro. O viés de confirmacão
+# pode inflar categorias "óbvias" em detrimento de causas complexas.
+#
+# Observações reduzidas. Folhas com n < 200 (53, 87, 101, 160, 190) são estatisticamente
+# frágeis. A regra "frontal + urbana + >2 veículos + km>60" tem só 190 casos e 63 mortos —
+# um único engavetamento grave poderia distorcer a taxa. Categorias raras (pista múltipla,
+# causas específicas) nem aparecem na
+# árvore.
+#
+# Limitações da Árvore de Decisão. Captura interações de baixa ordem (até depth=3,
+# interações de 3 variáveis) mas perde relações complexas. É instável: pequenas mudanças
+# nos dados geram cortes diferentes (por isso o grid busca estabilidade, não otimalidade).
+# Não quantifica incerteza: uma taxa de 48,7% em 805 casos tem intervalo de confiança que
+# pode ir de 45% a 52%, mas o modelo trata como ponto fixo.
+#
+# Correlação não é causalidade. A árvore encontra padrões estatísticos: acidentes com
+# certas combinações de características *apresentaram* maior proporção de óbitos nesta
+# base específica. Isso não prova que pista simples *causa* mortes, nem que contramão
+# provoca acidentes fatais. Podem ser proxies de fatores não medidos (velocidade média da
+# rodovia, tipo de veículo predominante) ou confundidores (rodovias com pista simples são as mais antigas, com pior manutenção).
+#
+# Interpretação correta. Os resultados descrevem associações observadas nos dados
+# analisados, úteis para priorizar fiscalização e estudos epidemiológicos. Não são
+# recomendações de engenharia de tráfego sem validação externa. Para inferir causalidade,
+# seria necessário: (1) dados longitudinais antes/depois de intervenções, (2) variáveis
+# instrumentais, ou (3) modelos causais com controle de confundidores — nenhum dos quais foi feito aqui.
+
+# %% [markdown]
+# ### Etapa 12
+#
+# Nos 58.023 registros de treino (7,18% fatais), a letalidade não acompanha o volume:
+# colisão traseira, tarde e fins de semana lideram contagens, mas não aparecem entre os
+# grupos de risco. Os padrões se concentram no tipo de acidente e no contexto da via. A
+# regra mais forte — colisão frontal, rural, pista simples, contramão — tem cobertura 1,39
+# %, confiança 48,70% e lift 6,78. O atropelamento rural fora de pleno dia alcança lift 6,
+# 39 (confiança 45,92%), e a colisão frontal em pista simples rural sem contramão, lift 4,
+# 30 (confiança 30,92%), com o maior recall individual: 12,6% dos óbitos. As cinco
+# principais regras cobrem 7,41% da base e concentram 37,5% das mortes. No outro extremo,
+# o engavetamento tem lift 0,26: alta frequência, baixa letalidade. A árvore converteu
+# contagens em taxas condicionais e revelou interações que as tabelas marginais não
+# mostravam. São associações estatísticas, não causas: faltam dados de exposição e
+# velocidade, e 36,9% dos óbitos seguem em folhas não fatais.
